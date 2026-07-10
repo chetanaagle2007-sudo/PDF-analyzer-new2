@@ -1,0 +1,10 @@
+{
+  "buildCommand": "pnpm run build",
+  "outputDirectory": "artifacts/api-server/dist",
+  "installCommand": "pnpm install",
+  "env": {
+    "NODE_ENV": {
+      "value": "production"
+    }
+  }
+}
