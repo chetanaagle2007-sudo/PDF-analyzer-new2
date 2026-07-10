@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: analysis
+    description: PDF malware analysis operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,69 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /analyses:
+    get:
+      operationId: listAnalyses
+      tags: [analysis]
+      summary: List past analyses
+      description: Returns summaries of previously analyzed PDFs, most recent first
+      responses:
+        "200":
+          description: List of analysis summaries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AnalysisSummary"
+    post:
+      operationId: analyzePdf
+      tags: [analysis]
+      summary: Upload and analyze a PDF file
+      description: Performs static analysis on an uploaded PDF and returns a full report
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/AnalyzeUpload"
+      responses:
+        "200":
+          description: Analysis report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisReport"
+        "400":
+          description: Invalid upload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /analyses/{id}:
+    get:
+      operationId: getAnalysis
+      tags: [analysis]
+      summary: Get a past analysis report by id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Analysis report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisReport"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +98,219 @@ components:
           type: string
       required:
         - status
-
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+    AnalyzeUpload:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+      required:
+        - file
+    RiskLevel:
+      type: string
+      enum: [low, medium, high, critical]
+    KeywordHit:
+      type: object
+      properties:
+        keyword:
+          type: string
+        count:
+          type: integer
+        description:
+          type: string
+      required:
+        - keyword
+        - count
+        - description
+    JavaScriptFinding:
+      type: object
+      properties:
+        objectId:
+          type: string
+        snippet:
+          type: string
+        obfuscationIndicators:
+          type: array
+          items:
+            type: string
+        suspiciousFunctions:
+          type: array
+          items:
+            type: string
+      required:
+        - objectId
+        - snippet
+        - obfuscationIndicators
+        - suspiciousFunctions
+    RiskFactor:
+      type: object
+      properties:
+        label:
+          type: string
+        points:
+          type: integer
+        severity:
+          $ref: "#/components/schemas/RiskLevel"
+      required:
+        - label
+        - points
+        - severity
+    AnalysisSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        fileName:
+          type: string
+        fileSize:
+          type: integer
+        sha256:
+          type: string
+        riskScore:
+          type: integer
+        riskLevel:
+          $ref: "#/components/schemas/RiskLevel"
+        analyzedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - fileName
+        - fileSize
+        - sha256
+        - riskScore
+        - riskLevel
+        - analyzedAt
+    AnalysisReport:
+      type: object
+      properties:
+        id:
+          type: integer
+        fileName:
+          type: string
+        fileSize:
+          type: integer
+        sha256:
+          type: string
+        md5:
+          type: string
+        analyzedAt:
+          type: string
+          format: date-time
+        metadata:
+          type: object
+          properties:
+            author:
+              type: ["string", "null"]
+            creator:
+              type: ["string", "null"]
+            producer:
+              type: ["string", "null"]
+            creationDate:
+              type: ["string", "null"]
+            modDate:
+              type: ["string", "null"]
+            anomalies:
+              type: array
+              items:
+                type: string
+          required:
+            - author
+            - creator
+            - producer
+            - creationDate
+            - modDate
+            - anomalies
+        objectSummary:
+          type: object
+          properties:
+            totalObjects:
+              type: integer
+            streamObjects:
+              type: integer
+            isEncrypted:
+              type: boolean
+            keywordHits:
+              type: array
+              items:
+                $ref: "#/components/schemas/KeywordHit"
+          required:
+            - totalObjects
+            - streamObjects
+            - isEncrypted
+            - keywordHits
+        javascriptFindings:
+          type: object
+          properties:
+            found:
+              type: boolean
+            scripts:
+              type: array
+              items:
+                $ref: "#/components/schemas/JavaScriptFinding"
+          required:
+            - found
+            - scripts
+        iocs:
+          type: object
+          properties:
+            urls:
+              type: array
+              items:
+                type: string
+            ips:
+              type: array
+              items:
+                type: string
+            embeddedFiles:
+              type: array
+              items:
+                type: string
+          required:
+            - urls
+            - ips
+            - embeddedFiles
+        exploitIndicators:
+          type: array
+          items:
+            type: string
+        riskScore:
+          type: object
+          properties:
+            score:
+              type: integer
+            level:
+              $ref: "#/components/schemas/RiskLevel"
+            factors:
+              type: array
+              items:
+                $ref: "#/components/schemas/RiskFactor"
+          required:
+            - score
+            - level
+            - factors
+        mitigations:
+          type: array
+          items:
+            type: string
+      required:
+        - id
+        - fileName
+        - fileSize
+        - sha256
+        - md5
+        - analyzedAt
+        - metadata
+        - objectSummary
+        - javascriptFindings
+        - iocs
+        - exploitIndicators
+        - riskScore
+        - mitigations

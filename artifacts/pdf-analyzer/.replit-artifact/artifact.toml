@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "PDF Malware Analyzer"
+version = "1.0.0"
+id = "artifacts/pdf-analyzer"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21509
+
+[services.development]
+run = "pnpm --filter @workspace/pdf-analyzer run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/pdf-analyzer", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/pdf-analyzer/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21509"
+BASE_PATH = "/"
